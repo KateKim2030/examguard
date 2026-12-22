@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시험 감독관</title>
+<meta name="claude:search" content="교실 시험 시간에 몰래 AI를 쓰는 학생을 찾아 눌러 잡는 반응 속도 게임입니다. 책상 아래 빛나는 휴대폰, 스마트워치, 무선 이어폰 같은 단서를 보고 커닝하는 순간에만 눌러야 하고, 기지개나 하품하는 학생을 잘못 누르면 하트를 잃습니다. 칠판과 나무 책상이 있는 교실 일러스트 화면에 교시마다 빨라집니다. 커닝 잡기, 숨은 그림 찾기, 두더지 잡기 같은 장르입니다.">
+<meta name="theme-color" content="#1f3d36">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="시험 감독관">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gaegu:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--board:#1f3d36;--board2:#2a5047;--chalk:#f4f1e6;--wood:#c98a4b;--wood2:#a86a33;--floor:#e9c99a;--floor2:#dcb57f;--ink:#2b1d12;--red:#e8452c;--blue:#4fc3ff}
+:root[data-theme=dark]{--floor:#b48a5a;--floor2:#a27a4c}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--floor:#b48a5a;--floor2:#a27a4c}}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--floor);color:var(--ink);font:16px/1.45 Jua,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+#app{max-width:980px;margin:0 auto;min-height:100%;display:flex;flex-direction:column}
+header{background:var(--board);color:var(--chalk);padding:14px 16px 12px;border-bottom:10px solid var(--wood2);position:relative;font-family:Gaegu,Jua,sans-serif}
+header h1{margin:0;font:400 clamp(30px,6vw,46px)/1.05 Jua,sans-serif;letter-spacing:.5px}
+header p{margin:4px 0 10px;font-size:19px;opacity:.85}
+.hud{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;font-size:21px}
+.hud b{font-size:26px}
+#hearts{color:#ff8a7a;letter-spacing:2px;font-size:24px}
+#timer{flex:1 1 160px;height:12px;background:var(--board2);border-radius:6px;overflow:hidden;min-width:120px}
+#timer i{display:block;height:100%;width:100%;background:var(--chalk);transition:width .1s linear}
+#msg{min-height:30px;padding:6px 16px;font-size:19px;text-align:center;background:var(--floor2)}
+#room{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(4px,1.5vw,14px);padding:clamp(8px,2vw,20px) 16px 24px;background:repeating-linear-gradient(90deg,var(--floor) 0 58px,var(--floor2) 58px 60px)}
+@media(max-width:560px){#room{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.seat{border:0;padding:0;background:none;cursor:pointer;border-radius:14px;height:clamp(96px,calc((100dvh - 250px)/3),230px);position:relative}
+@media(max-width:560px){.seat{height:clamp(90px,calc((100dvh - 270px)/4),200px)}}
+.seat:focus-visible{outline:4px solid var(--blue);outline-offset:2px}
+.seat svg{width:100%;height:100%;display:block;overflow:visible}
+.seat .tag{position:absolute;left:50%;top:6%;transform:translateX(-50%) rotate(-8deg);background:var(--red);color:#fff;padding:2px 10px;border-radius:6px;font-size:clamp(14px,2.6vw,20px);opacity:0;pointer-events:none;white-space:nowrap}
+.seat .tag.ok{background:#2f8f5b}
+.seat.show .tag{opacity:1;animation:pop .9s ease-out}
+@keyframes pop{0%{transform:translateX(-50%) scale(.4) rotate(-8deg)}30%{transform:translateX(-50%) scale(1.15) rotate(-8deg)}100%{transform:translateX(-50%) scale(1) rotate(-8deg)}}
+/* 학생 상태 */
+.seat .phone,.seat .watch,.seat .bud,.seat .up,.seat .yawn,.seat .note,.seat .sad{opacity:0}
+.seat .arm{transform-origin:78px 78px;animation:write 0.6s ease-in-out infinite alternate}
+@keyframes write{to{transform:rotate(-7deg) translateX(-4px)}}
+.seat .head{transition:transform .25s}
+.seat .eyes{transition:transform .25s}
+.look .head{transform:rotate(-8deg);transform-origin:60px 60px}
+.look .eyes{transform:translateX(-4px)}
+.stretch .up{opacity:1}.stretch .arm,.stretch .armL{opacity:0}
+.stretch .head{transform:translateY(-3px)}
+.yawn-s .yawn{opacity:1}.yawn-s .mouth{opacity:0}
+.sneeze .head{transform:translate(2px,4px) rotate(10deg);transform-origin:60px 60px}
+.c-phone .head,.c-watch .head{transform:translateY(5px) rotate(4deg);transform-origin:60px 60px}
+.c-phone .eyes,.c-watch .eyes{transform:translateY(3px)}
+.c-phone .phone{opacity:1}.c-phone .arm{animation:none;transform:rotate(18deg)}
+.c-watch .watch{opacity:1}
+.c-ear .bud{opacity:1}.c-ear .arm{animation-duration:.25s}
+.c-ear .eyes{transform:translateY(-3px)}
+.c-note .note{opacity:1}.c-note .eyes{transform:translate(-3px,3px)}
+.blink{animation:blink .5s steps(2) infinite}
+@keyframes blink{50%{opacity:.25}}
+.caught .sad{opacity:1}.caught .mouth,.caught .arm{opacity:0}
+.caught .head{transform:translateY(4px)}
+.dim .phone .glow{opacity:.45}
+.dim .watch .glow{opacity:.45}
+/* 겹침 화면 */
+#over{position:fixed;inset:0;background:rgba(20,36,32,.82);display:grid;place-items:center;padding:16px;z-index:5}
+#over[hidden]{display:none}
+.card{background:var(--board);color:var(--chalk);border:10px solid var(--wood2);border-radius:14px;max-width:560px;width:100%;padding:22px 22px 18px;font-family:Gaegu,Jua,sans-serif;font-size:20px;max-height:100%;overflow:auto}
+.card h2{font:400 clamp(30px,6vw,42px)/1.05 Jua,sans-serif;margin:0 0 10px}
+.card ul{list-style:none;padding:0;margin:10px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:6px 14px}
+.card li{display:flex;gap:8px;align-items:center}
+.card li span{flex:none;width:12px;height:12px;border-radius:50%}
+.card small{display:block;opacity:.75;font-size:17px;margin-top:6px}
+button.go{font:22px Jua,sans-serif;background:var(--red);color:#fff;border:0;border-radius:12px;padding:12px 26px;min-height:48px;cursor:pointer;margin-top:12px}
+button.go:focus-visible{outline:4px solid var(--chalk);outline-offset:3px}
+.big{font-size:56px;font-family:Jua,sans-serif;line-height:1}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>시험 감독관</h1>
+    <p>몰래 AI 쓰는 학생을 그 순간에 콕 눌러 잡으세요</p>
+    <div class="hud">
+      <span id="period">1교시</span>
+      <span>점수 <b id="score">0</b></span>
+      <span>연속 <b id="combo">0</b></span>
+      <span id="hearts">♥♥♥♥♥</span>
+      <div id="timer"><i id="bar"></i></div>
+    </div>
+  </header>
+  <div id="msg">시작 버튼을 누르면 시험이 시작됩니다</div>
+  <main id="room" aria-label="교실 좌석"></main>
+</div>
+
+<div id="over">
+  <div class="card" id="card">
+    <h2>시험 감독관</h2>
+    <p>교시마다 45초. 학생이 AI로 커닝하는 <b>그 순간</b>에만 누르세요.</p>
+    <ul>
+      <li><span style="background:#4fc3ff"></span>책상 밑 빛나는 휴대폰</li>
+      <li><span style="background:#7dffb0"></span>손목 스마트워치 화면</li>
+      <li><span style="background:#ffd34f"></span>귀에서 깜박이는 이어폰</li>
+      <li><span style="background:#f4f1e6"></span>소매 속 AI 답안 쪽지</li>
+    </ul>
+    <p>기지개·하품·두리번거리기는 커닝이 아닙니다. 잘못 누르거나 커닝을 놓치면 하트가 하나씩 줄어요.</p>
+    <small>교시가 올라갈수록 빨라지고 단서가 흐려집니다.</small>
+    <button class="go" id="start">시험 시작</button>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const room=$('room'),over=$('over'),card=$('card');
+const SKIN=['#f6d2b0','#eab98f','#d59a6c','#f1c7a1','#c98a5e'];
+const HAIR=['#2b1d12','#5a3a22','#1b1b1b','#8a5a2b','#3b2a4a','#c96a2a'];
+const SHIRT=['#3e7bd6','#e2725b','#f0b429','#5aa36b','#9b6bd6','#e05d8f','#2aa7a0','#7d8ca3'];
+const CHEATS=['c-phone','c-watch','c-ear','c-note'];
+const DECOYS=['look','stretch','yawn-s','sneeze'];
+const CHEAT_NAME={'c-phone':'휴대폰 AI','c-watch':'스마트워치','c-ear':'AI 이어폰','c-note':'AI 쪽지'};
+const DECOY_NAME={look:'두리번거린 것뿐',stretch:'기지개였어요','yawn-s':'하품이었어요',sneeze:'재채기였어요',st:'열심히 푸는 중'};
+
+function svg(i){
+  const s=SKIN[i%SKIN.length],h=HAIR[(i*3)%HAIR.length],c=SHIRT[(i*5)%SHIRT.length];
+  const long=i%3===1;
+  return `<svg viewBox="0 0 120 120" aria-hidden="true">
+  <ellipse cx="60" cy="114" rx="50" ry="6" fill="#000" opacity=".12"/>
+  <rect x="38" y="24" width="44" height="60" rx="8" fill="#8a5a2b" opacity=".5"/>
+  <g class="up"><path d="M36 76 Q26 50 34 26" stroke="${c}" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M84 76 Q94 50 86 26" stroke="${c}" stroke-width="9" fill="none" stroke-linecap="round"/><circle cx="34" cy="24" r="5" fill="${s}"/><circle cx="86" cy="24" r="5" fill="${s}"/></g>
+  <path d="M28 96 Q30 70 60 68 Q90 70 92 96Z" fill="${c}"/>
+  <path d="M28 96 Q30 70 60 68 L60 96Z" fill="#fff" opacity=".12"/>
+  <g class="head">
+    ${long?`<path d="M40 52 Q38 78 46 82 L74 82 Q82 78 80 52Z" fill="${h}"/>`:''}
+    <circle cx="60" cy="50" r="19" fill="${s}"/>
+    <path d="M42 50 Q40 28 60 28 Q82 28 78 50 Q72 38 60 38 Q48 38 42 50Z" fill="${h}"/>
+    <circle cx="41" cy="52" r="3.5" fill="${s}"/><circle cx="79" cy="52" r="3.5" fill="${s}"/>
+    <g class="eyes"><circle cx="53" cy="52" r="2.3" fill="#2b1d12"/><circle cx="67" cy="52" r="2.3" fill="#2b1d12"/></g>
+    <path class="mouth" d="M55 60 Q60 63 65 60" stroke="#8a3b2b" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <ellipse class="yawn" cx="60" cy="61" rx="4" ry="5" fill="#8a3b2b"/>
+    <path class="sad" d="M55 63 Q60 58 65 63" stroke="#8a3b2b" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <g class="bud"><circle cx="80" cy="55" r="3.5" fill="#fff" stroke="#bbb"/><circle class="blink" cx="80" cy="55" r="1.8" fill="#ffd34f"/></g>
+  </g>
+  <g class="watch"><ellipse class="glow" cx="38" cy="88" rx="9" ry="7" fill="#7dffb0" opacity=".7"/><rect x="33" y="84" width="10" height="8" rx="2" fill="#1b1b1b"/><rect x="34.5" y="85.5" width="7" height="5" rx="1" fill="#7dffb0"/></g>
+  <rect x="8" y="84" width="104" height="26" rx="4" fill="var(--wood)"/>
+  <rect x="8" y="104" width="104" height="6" rx="2" fill="var(--wood2)"/>
+  <rect x="30" y="80" width="40" height="14" rx="1.5" fill="#fdfbf4" transform="rotate(-3 50 87)"/>
+  <path d="M34 84 h28 M34 88 h22" stroke="#9aa" stroke-width="1.2" transform="rotate(-3 50 87)"/>
+  <g class="note"><rect x="20" y="86" width="18" height="12" rx="1" fill="#fff" transform="rotate(12 29 92)"/><text x="23" y="95" font-size="7" font-family="Jua,sans-serif" fill="#e8452c" transform="rotate(12 29 92)">AI답</text></g>
+  <g class="arm"><path d="M78 78 Q86 86 74 90" stroke="${c}" stroke-width="8" fill="none" stroke-linecap="round"/><circle cx="72" cy="90" r="4.5" fill="${s}"/><path d="M70 90 l-8 -8" stroke="#f0b429" stroke-width="3" stroke-linecap="round"/></g>
+  <path class="armL" d="M42 78 Q34 86 46 90" stroke="${c}" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <g class="phone"><ellipse class="glow" cx="86" cy="104" rx="20" ry="12" fill="#4fc3ff" opacity=".55"/><rect x="78" y="94" width="16" height="22" rx="3" fill="#1b1b1b"/><rect x="80" y="96.5" width="12" height="16" rx="1.5" fill="#4fc3ff"/><text x="81.5" y="107" font-size="6.5" font-family="Jua,sans-serif" fill="#0b2a44">AI</text></g>
+  </svg><span class="tag"></span>`;
+}
+
+const N=12,seats=[];
+room.innerHTML=Array.from({length:N},(_,i)=>`<button class="seat" id="s${i}" aria-label="${i+1}번 학생"><span></span></button>`).join('');
+for(let i=0;i<N;i++){
+  const el=$('s'+i);el.innerHTML=svg(i);
+  const g=el.querySelector('svg');
+  seats.push({el,g,tag:el.querySelector('.tag'),state:'st',until:0,lock:0});
+  el.addEventListener('pointerdown',e=>{e.preventDefault();hit(i)});
+  el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();hit(i)}});
+}
+
+let G={on:false,score:0,combo:0,hearts:5,period:1,left:45000,best:0,caught:0};
+try{G.best=+localStorage.getItem('exam-best')||0}catch(e){}
+let last=0,ac=null,run=0;
+
+function beep(f,d,type){
+  try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.type=type||'square';o.frequency.value=f;g.gain.value=.06;g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}
+}
+function setState(s,st,now,dur){
+  s.state=st;s.until=now+dur;
+  s.g.setAttribute('class',st+(G.period>=3?' dim':''));
+}
+function flash(s,txt,ok){
+  s.tag.textContent=txt;s.tag.className='tag'+(ok?' ok':'');
+  s.el.classList.remove('show');void s.el.offsetWidth;s.el.classList.add('show');
+  clearTimeout(s.ft);s.ft=setTimeout(()=>s.el.classList.remove('show'),900);
+}
+function say(t){$('msg').textContent=t}
+function hud(){
+  $('score').textContent=G.score;$('combo').textContent=G.combo;
+  $('hearts').textContent='♥'.repeat(G.hearts)+'♡'.repeat(Math.max(0,5-G.hearts));
+  $('period').textContent=G.period+'교시';
+  $('bar').style.width=(G.left/45000*100)+'%';
+}
+function lose(t){
+  G.hearts--;G.combo=0;say(t);beep(140,.35,'sawtooth');hud();
+  if(G.hearts<=0)end();
+}
+function hit(i){
+  if(!G.on)return;
+  const s=seats[i],now=performance.now();
+  if(s.state==='caught')return;
+  if(s.state.startsWith('c-')){
+    G.combo++;G.caught++;
+    const pts=100*Math.min(G.combo,8);G.score+=pts;
+    flash(s,'적발! +'+pts,false);beep(880,.12);setTimeout(()=>beep(1320,.12),90);
+    say(CHEAT_NAME[s.state]+' 커닝을 잡았어요!');
+    setState(s,'caught',now,1400);hud();
+  }else{
+    flash(s,'억울해요',true);
+    lose((i+1)+'번 학생은 '+DECOY_NAME[s.state]+'. 하트 -1');
+    setState(s,'st',now,900);
+  }
+}
+function cheatLen(){return Math.max(700,2300-G.period*260)}
+function tick(now,id){
+  if(id!==run)return;
+  if(!G.on)return;
+  const dt=Math.min(100,now-(last||now));last=now;
+  G.left-=dt;
+  const cheating=seats.filter(s=>s.state.startsWith('c-')).length;
+  const maxC=Math.min(1+Math.floor(G.period/2),4);
+  seats.forEach((s,i)=>{
+    if(now<s.until)return;
+    if(s.state.startsWith('c-')){
+      flash(s,'AI 성공…',false);
+      lose((i+1)+'번 학생 '+CHEAT_NAME[s.state]+' 커닝을 놓쳤어요. 하트 -1');
+      setState(s,'st',now,1200+Math.random()*1500);return;
+    }
+    if(!G.on)return;
+    const r=Math.random(),pc=.16+G.period*.04;
+    if(s.state==='st'&&cheating<maxC&&r<pc){
+      const pool=CHEATS.slice(0,Math.min(CHEATS.length,G.period));
+      setState(s,pool[Math.random()*pool.length|0],now,cheatLen()*(.8+Math.random()*.4));
+    }else if(s.state==='st'&&r<pc+.15){
+      setState(s,DECOYS[Math.random()*DECOYS.length|0],now,700+Math.random()*1300);
+    }else{
+      setState(s,'st',now,600+Math.random()*1800);
+    }
+  });
+  if(G.left<=0){nextPeriod();return}
+  hud();
+  requestAnimationFrame(t=>tick(t,id));
+}
+function clearSeats(){const n=performance.now();seats.forEach(s=>setState(s,'st',n+600,800+Math.random()*1500))}
+function begin(){
+  over.hidden=true;G.on=true;G.left=45000;last=0;clearSeats();hud();
+  say(G.period+'교시 시작! 커닝하는 순간을 노리세요');beep(660,.15);
+  const id=++run;requestAnimationFrame(t=>tick(t,id));
+}
+function nextPeriod(){
+  G.on=false;G.period++;G.hearts=Math.min(5,G.hearts+1);hud();
+  const hint=['','','스마트워치를 차고 온 학생이 생겼어요.','AI 이어폰 주의! 화면 빛도 흐려집니다.','소매 속 AI 쪽지까지 나와요.'][G.period]||'점점 더 빨라집니다.';
+  card.innerHTML=`<h2>${G.period-1}교시 끝</h2><p class="big">${G.score}점</p><p>지금까지 ${G.caught}명 적발. 쉬는 시간에 하트 1개를 되찾았어요.</p><p>${hint}</p><button class="go" id="start">${G.period}교시 시작</button>`;
+  over.hidden=false;$('start').onclick=begin;$('start').focus();
+}
+function end(){
+  G.on=false;
+  const nb=G.score>G.best;if(nb){G.best=G.score;try{localStorage.setItem('exam-best',G.best)}catch(e){}}
+  card.innerHTML=`<h2>시험 감독 종료</h2><p class="big">${G.score}점</p><p>${G.period}교시까지 버텼고 ${G.caught}명을 적발했어요.</p><p>${nb?'최고 기록 경신!':'최고 기록 '+G.best+'점'}</p><button class="go" id="start">다시 하기</button>`;
+  over.hidden=false;$('start').onclick=reset;$('start').focus();
+}
+function reset(){Object.assign(G,{score:0,combo:0,hearts:5,period:1,caught:0});begin()}
+$('start').onclick=reset;
+seats.forEach(s=>setState(s,'st',0,0));
+setState(seats[5],'c-phone',0,0);setState(seats[2],'stretch',0,0);
+hud();
+window.claude?.hot?.snapshot?.(()=>({best:G.best}));
+}
+</script>
+</body>
+</html>
